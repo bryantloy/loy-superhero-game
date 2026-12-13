@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>B-Squad Brawlers — 4-Player Co-Op</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- Phaser 3 & Supabase via CDN (Zero-build static deploy for Vercel) -->
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div id="app">
+    <!-- Phaser Canvas Container -->
+    <div id="game-container"></div>
+
+    <!-- Rotate Device Hint (Portrait Phone) -->
+    <div id="rotate-hint" class="hidden">
+      <div class="rotate-card">
+        <div class="rotate-icon">📱↻</div>
+        <h2>Rotate to Landscape</h2>
+        <p>This 2.5D arcade brawler plays best sideways with your thumbs!</p>
+      </div>
+    </div>
+
+    <!-- HUD Overlay (Visible during gameplay) -->
+    <div id="hud-overlay" class="hidden">
+      <div id="hud-top">
+        <div id="party-bars"></div>
+        <div id="stage-banner">
+          <div id="stage-name">LEVEL 1: DOWNTOWN STREETS</div>
+          <div id="wave-counter">WAVE 1 / 3</div>
+        </div>
+        <div id="room-badge">SOLO</div>
+      </div>
+
+      <div id="boss-bar-wrap" class="hidden">
+        <div id="boss-name">BOSS</div>
+        <div class="boss-bar-bg">
+          <div id="boss-bar-fill"></div>
+        </div>
+      </div>
+
+      <div id="go-arrow" class="hidden">GO ➔</div>
+
+      <!-- Mobile Touch Controls -->
+      <div id="touch-controls">
+        <div id="joystick-zone">
+          <div id="joystick-base">
+            <div id="joystick-knob"></div>
+          </div>
+        </div>
+        <div id="action-buttons">
+          <button id="btn-ult" class="action-btn ult-btn locked" data-slot="ult">
+            <span class="btn-label">ULT</span>
+            <span class="btn-sub">LVL 3</span>
+          </button>
+          <button id="btn-p3" class="action-btn p3-btn locked" data-slot="p3">
+            <span class="btn-label">PWR 3</span>
+            <span class="btn-sub">LVL 2</span>
+          </button>
+          <button id="btn-p2" class="action-btn p2-btn" data-slot="p2">
+            <span class="btn-label">PWR 2</span>
+            <span class="btn-sub">K</span>
+          </button>
+          <button id="btn-p1" class="action-btn p1-btn" data-slot="p1">
+            <span class="btn-label">PWR 1</span>
+            <span class="btn-sub">J</span>
+          </button>
+          <button id="btn-jump" class="action-btn jump-btn" data-slot="jump">
+            <span class="btn-label">JUMP</span>
+            <span class="btn-sub">SPACE</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOBBY / CHARACTER & POWER SELECT OVERLAY -->
+    <div id="lobby-overlay" class="modal-backdrop">
+      <div class="comic-panel lobby-card">
+        <div class="comic-header">
+          <h1>B-SQUAD BRAWLERS</h1>
+          <p class="subtitle">4-Player Comic Arcade Co-Op • Beat Doom's Citadel</p>
+        </div>
+
+        <!-- Step 1: Mode & Room -->
+        <div id="lobby-step-mode" class="lobby-section">
+          <div class="mode-row">
+            <button id="btn-solo-mode" class="comic-btn primary">PLAY SOLO / TEST NOW</button>
+            <button id="btn-host-room" class="comic-btn accent">HOST ONLINE ROOM</button>
+          </div>
+          <div class="join-row">
+            <input id="input-room-code" type="text" maxlength="4" placeholder="4-LETTER CODE" />
+            <button id="btn-join-room" class="comic-btn secondary">JOIN ROOM</button>
+          </div>
+          <div id="network-status" class="status-pill"></div>
+        </div>
+
+        <!-- Step 2: Character + 2 Starter Powers -->
+        <div id="lobby-step-loadout" class="lobby-section hidden">
+          <div class="loadout-topbar">
+            <div>ROOM: <span id="display-room-code" class="code-badge">SOLO</span></div>
+            <div id="party-roster-chips"></div>
+          </div>
+
+          <div class="loadout-grid">
+            <div class="picker-col">
+              <h3>1. PICK YOUR FIGHTER</h3>
+              <div id="fighter-grid" class="chip-grid"></div>
+            </div>
+            <div class="picker-col">
+              <h3>2. PICK 2 STARTER POWERS (<span id="starter-count">0</span>/2)</h3>
+              <div id="starter-power-grid" class="chip-grid"></div>
+            </div>
+          </div>
+
+          <div class="lobby-footer">
+            <button id="btn-back-mode" class="comic-btn small">← BACK</button>
+            <button id="btn-start-game" class="comic-btn primary" disabled>FIGHT! (PICK 2 POWERS)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BETWEEN-LEVEL UPGRADE OVERLAY -->
+    <div id="upgrade-overlay" class="modal-backdrop hidden">
+      <div class="comic-panel upgrade-card">
+        <h2 id="upgrade-title">LEVEL CLEARED!</h2>
+        <p id="upgrade-subtitle">Choose your newly unlocked power before the next stage!</p>
+        <div id="upgrade-grid" class="chip-grid"></div>
+        <div class="lobby-footer">
+          <button id="btn-confirm-upgrade" class="comic-btn primary" disabled>EQUIP & NEXT LEVEL ➔</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GAME OVER / VICTORY OVERLAY -->
+    <div id="end-overlay" class="modal-backdrop hidden">
+      <div class="comic-panel end-card">
+        <h1 id="end-title">VICTORY!</h1>
+        <p id="end-subtitle">Doctor Doom has been defeated!</p>
+        <button id="btn-play-again" class="comic-btn primary">NEW RUN (FRESH POWERS)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- App Scripts -->
+  <script src="config.js"></script>
+  <script src="network.js"></script>
+  <script src="ui.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
