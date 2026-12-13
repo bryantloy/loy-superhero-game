@@ -1,10 +1,11 @@
 // ============================================================
-// B-SQUAD BRAWLERS — PHASER 3 2.5D BELT-SCROLLER ENGINE
+// B-SQUAD BRAWLERS — PHASER 3 2.5D COMIC BRAWLER ENGINE (v3)
 // ============================================================
 
-const WORLD_WIDTH = 2000;
+const WORLD_WIDTH = 2100;
 const LANE_MIN_Y = 275;
 const LANE_MAX_Y = 495;
+const COMIC_WORDS = ["POW!", "BAM!", "WHAM!", "ZAP!", "KRAKOOM!", "SMASH!"];
 
 class BrawlerScene extends Phaser.Scene {
   constructor() {
@@ -21,13 +22,11 @@ class BrawlerScene extends Phaser.Scene {
   }
 
   preload() {
-    // Attempt to load optional custom family big-head PNGs if dropped into assets/heads/
     window.GAME_CONFIG.FIGHTERS.forEach((f) => {
       if (f.headImg) {
         this.load.image("head_" + f.id, f.headImg);
       }
     });
-    // Ignore missing optional PNGs cleanly (procedural comic heads used as fallback)
     this.load.on("loaderror", () => {});
   }
 
@@ -41,16 +40,12 @@ class BrawlerScene extends Phaser.Scene {
     this.projectiles = [];
     this.activeBoss = null;
 
-    this.drawStageBackground();
-
-    // Camera bounds
+    this.drawComicStageBackground();
     this.cameras.main.setBounds(0, 0, WORLD_WIDTH, 540);
 
-    // Spawn local player
     this.player = this.spawnFighter(180, 385, this.localConfig.fighterId, this.localConfig.powers);
     this.cameras.main.startFollow(this.player.container, true, 0.12, 0.12);
 
-    // Keyboard controls for laptop testing
     this.keys = this.input.keyboard.addKeys({
       up: "W", down: "S", left: "A", right: "D",
       aUp: "UP", aDown: "DOWN", aLeft: "LEFT", aRight: "RIGHT",
@@ -58,105 +53,369 @@ class BrawlerScene extends Phaser.Scene {
     });
 
     this.hudTimer = 0;
-    this.syncTimer = 0;
   }
 
-  drawStageBackground() {
+  drawComicStageBackground() {
     const g = this.add.graphics();
-    // Sky / backdrop
-    g.fillStyle(this.levelCfg.skyColor, 1);
-    g.fillRect(0, 0, WORLD_WIDTH, LANE_MIN_Y - 15);
+    const lvl = this.levelCfg.id;
 
-    // Stylized comic skyline / citadel silhouettes
-    g.fillStyle(0x0b1020, 0.65);
-    for (let x = 0; x < WORLD_WIDTH; x += 140) {
-      const h = 80 + ((x * 37) % 120);
-      g.fillRect(x + 8, LANE_MIN_Y - 15 - h, 110, h);
-      // Glowing windows
-      g.fillStyle(this.levelCfg.accentColor, 0.35);
-      for (let wy = LANE_MIN_Y - h; wy < LANE_MIN_Y - 35; wy += 24) {
-        g.fillRect(x + 24, wy, 14, 12);
-        g.fillRect(x + 56, wy, 14, 12);
-        g.fillRect(x + 88, wy, 14, 12);
+    // 1. Layered Comic Sky Gradient (horizontal bands)
+    const skyBands = lvl === 1
+      ? [0x0f172a, 0x1e293b, 0x312e81, 0x4c1d95]
+      : lvl === 2
+      ? [0x020617, 0x0f172a, 0x1e293b, 0x1e3a5f]
+      : lvl === 3
+      ? [0x0369a1, 0x0284c7, 0x38bdf8, 0x7dd3fc]
+      : [0x052e16, 0x14532d, 0x166534, 0x1e293b];
+
+    const bandH = (LANE_MIN_Y - 12) / skyBands.length;
+    skyBands.forEach((col, idx) => {
+      g.fillStyle(col, 1);
+      g.fillRect(0, idx * bandH, WORLD_WIDTH, bandH + 2);
+    });
+
+    // Moon / Sun / Doom Green Moon
+    const orbColor = lvl === 4 ? 0x4ade80 : lvl === 3 ? 0xfef08a : 0xfde68a;
+    g.fillStyle(orbColor, 0.2);
+    g.fillCircle(320, 76, 62);
+    g.fillStyle(orbColor, 0.9);
+    g.fillCircle(320, 76, 36);
+
+    // Clouds / Storm streaks
+    g.fillStyle(lvl === 4 ? 0x22c55e : 0xffffff, lvl === 3 ? 0.45 : 0.12);
+    for (let cx = 80; cx < WORLD_WIDTH; cx += 280) {
+      g.fillEllipse(cx, 65 + (cx % 40), 120, 26);
+      g.fillEllipse(cx + 45, 58 + (cx % 40), 85, 22);
+    }
+
+    // 2. Far Background Silhouettes
+    g.fillStyle(0x090d1a, 0.55);
+    for (let x = 0; x < WORLD_WIDTH; x += 110) {
+      const h = 95 + ((x * 53) % 115);
+      g.fillRect(x, LANE_MIN_Y - 14 - h, 96, h);
+    }
+
+    // 3. Stage-Specific Midground Details
+    if (lvl === 1) {
+      // Downtown City Skyscrapers + Neon Billboards + Streetlamps
+      for (let x = 20; x < WORLD_WIDTH; x += 170) {
+        const h = 110 + ((x * 31) % 90);
+        g.fillStyle(0x162038, 1);
+        g.lineStyle(3, 0x000000, 1);
+        g.fillRect(x, LANE_MIN_Y - 14 - h, 130, h);
+        g.strokeRect(x, LANE_MIN_Y - 14 - h, 130, h);
+        // Lit comic windows
+        for (let wy = LANE_MIN_Y - h; wy < LANE_MIN_Y - 30; wy += 22) {
+          for (let wx = x + 14; wx < x + 112; wx += 26) {
+            const lit = ((wx + wy) % 3) !== 0;
+            g.fillStyle(lit ? 0xfef08a : 0x0f172a, lit ? 0.85 : 0.7);
+            g.fillRect(wx, wy, 14, 12);
+          }
+        }
+        // Streetlamp
+        g.fillStyle(0x475569, 1);
+        g.fillRect(x + 145, LANE_MIN_Y - 82, 6, 70);
+        g.fillStyle(0xfef08a, 0.9);
+        g.fillCircle(x + 148, LANE_MIN_Y - 82, 8);
+        g.fillStyle(0xfef08a, 0.16);
+        g.fillCircle(x + 148, LANE_MIN_Y - 82, 26);
       }
-      g.fillStyle(0x0b1020, 0.65);
+    } else if (lvl === 2) {
+      // Subway & Secret Lab: Steel columns + glowing cyan specimen pods
+      for (let x = 40; x < WORLD_WIDTH; x += 180) {
+        g.fillStyle(0x1e293b, 1);
+        g.lineStyle(3, 0x000000, 1);
+        g.fillRect(x, 40, 26, LANE_MIN_Y - 54);
+        g.strokeRect(x, 40, 26, LANE_MIN_Y - 54);
+        // Glowing lab pod
+        g.fillStyle(0x0ea5e9, 0.38);
+        g.fillRoundedRect(x + 55, LANE_MIN_Y - 130, 68, 112, 14);
+        g.lineStyle(3, 0x38bdf8, 1);
+        g.strokeRoundedRect(x + 55, LANE_MIN_Y - 130, 68, 112, 14);
+        // Bubbles
+        g.fillStyle(0xe0f2fe, 0.7);
+        g.fillCircle(x + 78, LANE_MIN_Y - 60, 5);
+        g.fillCircle(x + 98, LANE_MIN_Y - 90, 7);
+      }
+    } else if (lvl === 3) {
+      // Sky Carrier Deck: Radar towers, turbine vents, hazard stripes
+      for (let x = 60; x < WORLD_WIDTH; x += 260) {
+        g.fillStyle(0x334155, 1);
+        g.lineStyle(3, 0x000000, 1);
+        g.fillRect(x, LANE_MIN_Y - 145, 90, 130);
+        g.strokeRect(x, LANE_MIN_Y - 145, 90, 130);
+        // Bridge glass
+        g.fillStyle(0x38bdf8, 0.8);
+        g.fillRect(x + 12, LANE_MIN_Y - 125, 66, 20);
+        // Red warning beacon
+        g.fillStyle(0xef4444, 1);
+        g.fillCircle(x + 45, LANE_MIN_Y - 154, 7);
+      }
+    } else {
+      // Level 4: Doctor Doom's Citadel — Gothic Spires, Green Mystic Torches, Banners
+      for (let x = 20; x < WORLD_WIDTH; x += 190) {
+        g.fillStyle(0x1f2937, 1);
+        g.lineStyle(3, 0x000000, 1);
+        g.fillRect(x, LANE_MIN_Y - 155, 120, 142);
+        g.strokeRect(x, LANE_MIN_Y - 155, 120, 142);
+        // Castle battlements
+        for (let b = 0; b < 4; b++) {
+          g.fillRect(x + b * 32, LANE_MIN_Y - 175, 22, 22);
+          g.strokeRect(x + b * 32, LANE_MIN_Y - 175, 22, 22);
+        }
+        // Green Doom Banner
+        g.fillStyle(0x166534, 1);
+        g.fillRect(x + 42, LANE_MIN_Y - 130, 36, 75);
+        g.strokeRect(x + 42, LANE_MIN_Y - 130, 36, 75);
+        g.fillStyle(0xfacc15, 1);
+        g.fillCircle(x + 60, LANE_MIN_Y - 96, 10);
+        // Mystic green torch
+        g.fillStyle(0x4ade80, 0.9);
+        g.fillCircle(x + 150, LANE_MIN_Y - 70, 9);
+        g.fillStyle(0x22c55e, 0.22);
+        g.fillCircle(x + 150, LANE_MIN_Y - 70, 26);
+      }
     }
 
-    // Curb / wall trim
+    // 4. Curb / Deck Wall with Comic Black Outline
     g.fillStyle(this.levelCfg.accentColor, 1);
-    g.fillRect(0, LANE_MIN_Y - 18, WORLD_WIDTH, 8);
+    g.fillRect(0, LANE_MIN_Y - 18, WORLD_WIDTH, 10);
+    g.lineStyle(3, 0x000000, 1);
+    g.lineBetween(0, LANE_MIN_Y - 18, WORLD_WIDTH, LANE_MIN_Y - 18);
+    g.lineBetween(0, LANE_MIN_Y - 8, WORLD_WIDTH, LANE_MIN_Y - 8);
 
-    // Walkable 2.5D Street / Floor
+    // 5. Walkable 2.5D Floor with Perspective Depth Shading
     g.fillStyle(this.levelCfg.streetColor, 1);
-    g.fillRect(0, LANE_MIN_Y - 10, WORLD_WIDTH, 540 - (LANE_MIN_Y - 10));
+    g.fillRect(0, LANE_MIN_Y - 8, WORLD_WIDTH, 548 - LANE_MIN_Y);
+    // Darker foreground band for depth
+    g.fillStyle(0x000000, 0.16);
+    g.fillRect(0, LANE_MAX_Y - 12, WORLD_WIDTH, 60);
 
-    // Lane dashes
-    g.fillStyle(0xffffff, 0.16);
-    for (let x = 30; x < WORLD_WIDTH; x += 110) {
-      g.fillRect(x, (LANE_MIN_Y + LANE_MAX_Y) / 2, 56, 6);
+    // Road dashes / deck stripes
+    g.fillStyle(lvl === 3 ? 0xfacc15 : 0xffffff, lvl === 3 ? 0.45 : 0.22);
+    for (let x = 25; x < WORLD_WIDTH; x += 115) {
+      g.fillRoundedRect(x, (LANE_MIN_Y + LANE_MAX_Y) / 2 - 4, 62, 8, 3);
     }
+
+    // Subtle ground tiles/cracks
+    g.lineStyle(2, 0x000000, 0.18);
+    for (let x = 0; x < WORLD_WIDTH; x += 160) {
+      g.lineBetween(x, LANE_MIN_Y - 8, x - 35, 540);
+    }
+
     g.setDepth(-100);
   }
 
   spawnFighter(x, y, fighterId, powers) {
     const cfg = window.GAME_CONFIG.FIGHTERS.find((f) => f.id === fighterId) || window.GAME_CONFIG.FIGHTERS[0];
+    const isHulk = cfg.id === "hulk";
+    const hasCape = ["superman", "thor", "batman"].includes(cfg.id);
+    const scale = isHulk ? 1.18 : 1.0;
+
     const container = this.add.container(x, y);
 
-    // Ground shadow
-    const shadow = this.add.ellipse(0, 26, 42, 14, 0x000000, 0.45);
+    // Soft ground shadow
+    const shadow = this.add.ellipse(0, 28, 48 * scale, 15, 0x000000, 0.48);
     container.add(shadow);
 
-    // Body group (moves up/down on jump)
     const bodyGroup = this.add.container(0, 0);
+    bodyGroup.setScale(scale);
 
-    // Comic hero torso & legs
-    const body = this.add.graphics();
-    body.lineStyle(3, 0x000000, 1);
-    body.fillStyle(cfg.suitColor, 1);
-    body.fillRoundedRect(-16, -14, 32, 34, 8);
-    body.strokeRoundedRect(-16, -14, 32, 34, 8);
-    // Chest emblem stripe
-    body.fillStyle(cfg.accentColor, 1);
-    body.fillRect(-10, -4, 20, 9);
-    // Boots
-    body.fillStyle(cfg.accentColor, 1);
-    body.fillRoundedRect(-14, 16, 11, 10, 3);
-    body.fillRoundedRect(3, 16, 11, 10, 3);
-    bodyGroup.add(body);
-
-    // Big-Head (uses uploaded portrait if present, else bold comic caricature head)
-    const headKey = "head_" + cfg.id;
-    if (this.textures.exists(headKey)) {
-      const headSprite = this.add.image(0, -34, headKey).setDisplaySize(50, 50);
-      bodyGroup.add(headSprite);
-    } else {
-      const head = this.add.graphics();
-      head.lineStyle(3, 0x000000, 1);
-      head.fillStyle(cfg.skinColor, 1);
-      head.fillCircle(0, -32, 22);
-      head.strokeCircle(0, -32, 22);
-      // Hair / Helmet cap
-      head.fillStyle(cfg.hairColor, 1);
-      head.fillEllipse(0, -47, 36, 16);
-      // Eyes
-      head.fillStyle(0x000000, 1);
-      head.fillCircle(-7, -33, 3);
-      head.fillCircle(7, -33, 3);
-      // Determined grin
-      head.lineStyle(2.5, 0x000000, 1);
-      head.beginPath();
-      head.arc(0, -26, 7, 0.15, Math.PI - 0.15);
-      head.strokePath();
-      bodyGroup.add(head);
+    // Optional Flowing Cape (behind torso)
+    let cape = null;
+    if (hasCape) {
+      cape = this.add.graphics();
+      const capeCol = cfg.id === "batman" ? 0x111827 : 0xdc2626;
+      cape.lineStyle(3, 0x000000, 1);
+      cape.fillStyle(capeCol, 1);
+      cape.beginPath();
+      cape.moveTo(-10, -14);
+      cape.lineTo(-28, 22);
+      cape.lineTo(4, 20);
+      cape.lineTo(10, -14);
+      cape.closePath();
+      cape.fillPath();
+      cape.strokePath();
+      bodyGroup.add(cape);
     }
 
-    // Name tag above head
-    const tag = this.add.text(0, -64, cfg.name.toUpperCase(), {
+    // Animated Left & Right Legs
+    const legL = this.add.graphics();
+    legL.lineStyle(3, 0x000000, 1);
+    legL.fillStyle(cfg.suitColor, 1);
+    legL.fillRoundedRect(-6, 0, 12, 16, 4);
+    legL.strokeRoundedRect(-6, 0, 12, 16, 4);
+    legL.fillStyle(cfg.accentColor, 1);
+    legL.fillRoundedRect(-6, 10, 13, 10, 3);
+    legL.strokeRoundedRect(-6, 10, 13, 10, 3);
+    legL.setPosition(-7, 10);
+    bodyGroup.add(legL);
+
+    const legR = this.add.graphics();
+    legR.lineStyle(3, 0x000000, 1);
+    legR.fillStyle(cfg.suitColor, 1);
+    legR.fillRoundedRect(-6, 0, 12, 16, 4);
+    legR.strokeRoundedRect(-6, 0, 12, 16, 4);
+    legR.fillStyle(cfg.accentColor, 1);
+    legR.fillRoundedRect(-6, 10, 13, 10, 3);
+    legR.strokeRoundedRect(-6, 10, 13, 10, 3);
+    legR.setPosition(7, 10);
+    bodyGroup.add(legR);
+
+    // Detailed Hero Torso with shading & utility belt
+    const torso = this.add.graphics();
+    torso.lineStyle(3, 0x000000, 1);
+    torso.fillStyle(cfg.suitColor, 1);
+    torso.fillRoundedRect(-17, -16, 34, 30, 8);
+    torso.strokeRoundedRect(-17, -16, 34, 30, 8);
+    // Comic chest highlight
+    torso.fillStyle(0xffffff, 0.16);
+    torso.fillRoundedRect(-13, -13, 14, 10, 4);
+    // Belt
+    torso.fillStyle(cfg.accentColor, 1);
+    torso.fillRect(-16, 6, 32, 6);
+    torso.strokeRect(-16, 6, 32, 6);
+
+    // Iconic Hero Chest Emblems
+    if (cfg.id === "ironman") {
+      torso.fillStyle(0x38bdf8, 1);
+      torso.fillCircle(0, -4, 6);
+      torso.strokeCircle(0, -4, 6);
+    } else if (cfg.id === "superman") {
+      torso.fillStyle(0xfacc15, 1);
+      torso.fillTriangle(-9, -9, 9, -9, 0, 3);
+      torso.lineStyle(2, 0xdc2626, 1);
+      torso.strokeTriangle(-9, -9, 9, -9, 0, 3);
+    } else if (cfg.id === "batman") {
+      torso.fillStyle(0xfacc15, 1);
+      torso.fillEllipse(0, -4, 18, 10);
+      torso.fillStyle(0x111827, 1);
+      torso.fillEllipse(0, -4, 12, 5);
+    } else if (cfg.id === "cap") {
+      torso.fillStyle(0xffffff, 1);
+      torso.fillCircle(0, -5, 5);
+    } else {
+      torso.fillStyle(cfg.accentColor, 1);
+      torso.fillRoundedRect(-9, -8, 18, 8, 3);
+    }
+    bodyGroup.add(torso);
+
+    // Front Punching Arm + Iconic Gear (Shield / Claws / Hammer)
+    const arm = this.add.graphics();
+    arm.lineStyle(3, 0x000000, 1);
+    arm.fillStyle(cfg.suitColor, 1);
+    arm.fillRoundedRect(-5, -4, 16, 10, 4);
+    arm.strokeRoundedRect(-5, -4, 16, 10, 4);
+    arm.fillStyle(cfg.accentColor, 1);
+    arm.fillCircle(12, 1, 6);
+    arm.strokeCircle(12, 1, 6);
+    if (cfg.id === "wolverine") {
+      arm.lineStyle(2, 0xe2e8f0, 1);
+      arm.lineBetween(16, -2, 26, -3);
+      arm.lineBetween(16, 1, 27, 1);
+      arm.lineBetween(16, 4, 26, 5);
+    } else if (cfg.id === "cap") {
+      arm.fillStyle(0xdc2626, 1);
+      arm.fillCircle(13, 2, 11);
+      arm.strokeCircle(13, 2, 11);
+      arm.fillStyle(0xffffff, 1);
+      arm.fillCircle(13, 2, 7);
+      arm.fillStyle(0x1d4ed8, 1);
+      arm.fillCircle(13, 2, 4);
+    } else if (cfg.id === "thor") {
+      arm.fillStyle(0x94a3b8, 1);
+      arm.fillRoundedRect(12, -10, 14, 10, 2);
+      arm.strokeRoundedRect(12, -10, 14, 10, 2);
+    }
+    arm.setPosition(8, -4);
+    bodyGroup.add(arm);
+
+    // Big-Head (Custom PNG if present in assets/heads/, else detailed comic head)
+    const headKey = "head_" + cfg.id;
+    let headObj;
+    if (this.textures.exists(headKey)) {
+      headObj = this.add.image(0, -37, headKey).setDisplaySize(58, 58);
+      bodyGroup.add(headObj);
+    } else {
+      headObj = this.add.graphics();
+      headObj.lineStyle(3, 0x000000, 1);
+      headObj.fillStyle(cfg.skinColor, 1);
+      headObj.fillCircle(0, -34, 21);
+      headObj.strokeCircle(0, -34, 21);
+
+      // Iconic masks / helmets for Classic Heroes
+      if (cfg.id === "cyclops") {
+        headObj.fillStyle(0x1e40af, 1);
+        headObj.fillCircle(0, -34, 21);
+        headObj.strokeCircle(0, -34, 21);
+        headObj.fillStyle(cfg.skinColor, 1);
+        headObj.fillEllipse(0, -24, 22, 12);
+        // Glowing red visor
+        headObj.fillStyle(0xfacc15, 1);
+        headObj.fillRoundedRect(-17, -41, 34, 10, 3);
+        headObj.fillStyle(0xff0033, 1);
+        headObj.fillRect(-14, -38, 28, 4);
+      } else if (cfg.id === "wolverine") {
+        headObj.fillStyle(0xfacc15, 1);
+        headObj.fillCircle(0, -34, 21);
+        headObj.strokeCircle(0, -34, 21);
+        headObj.fillStyle(0x111827, 1);
+        headObj.fillTriangle(-20, -38, -28, -56, -8, -44);
+        headObj.fillTriangle(20, -38, 28, -56, 8, -44);
+        headObj.fillStyle(0xffffff, 1);
+        headObj.fillTriangle(-11, -36, -3, -34, -8, -32);
+        headObj.fillTriangle(11, -36, 3, -34, 8, -32);
+      } else if (cfg.id === "ironman") {
+        headObj.fillStyle(0xdc2626, 1);
+        headObj.fillCircle(0, -34, 21);
+        headObj.strokeCircle(0, -34, 21);
+        headObj.fillStyle(0xfacc15, 1);
+        headObj.fillRoundedRect(-13, -44, 26, 22, 6);
+        headObj.fillStyle(0x38bdf8, 1);
+        headObj.fillRect(-9, -37, 7, 3);
+        headObj.fillRect(2, -37, 7, 3);
+      } else if (cfg.id === "spiderman") {
+        headObj.fillStyle(0xdc2626, 1);
+        headObj.fillCircle(0, -34, 21);
+        headObj.strokeCircle(0, -34, 21);
+        headObj.fillStyle(0xffffff, 1);
+        headObj.fillEllipse(-7, -35, 11, 8);
+        headObj.fillEllipse(7, -35, 11, 8);
+        headObj.strokeEllipse(-7, -35, 11, 8);
+        headObj.strokeEllipse(7, -35, 11, 8);
+      } else if (cfg.id === "batman") {
+        headObj.fillStyle(0x1f2937, 1);
+        headObj.fillCircle(0, -34, 21);
+        headObj.fillTriangle(-16, -46, -18, -62, -6, -50);
+        headObj.fillTriangle(16, -46, 18, -62, 6, -50);
+        headObj.strokeCircle(0, -34, 21);
+        headObj.fillStyle(cfg.skinColor, 1);
+        headObj.fillEllipse(0, -23, 22, 12);
+        headObj.fillStyle(0xffffff, 1);
+        headObj.fillRect(-10, -37, 7, 3);
+        headObj.fillRect(3, -37, 7, 3);
+      } else {
+        // Hair + eyes + superhero grin
+        headObj.fillStyle(cfg.hairColor, 1);
+        headObj.fillEllipse(0, -49, 36, 16);
+        headObj.fillStyle(0x000000, 1);
+        headObj.fillCircle(-7, -35, 3);
+        headObj.fillCircle(7, -35, 3);
+        headObj.lineStyle(2.5, 0x000000, 1);
+        headObj.beginPath();
+        headObj.arc(0, -28, 7, 0.15, Math.PI - 0.15);
+        headObj.strokePath();
+      }
+      bodyGroup.add(headObj);
+    }
+
+    // Comic Name Badge
+    const tag = this.add.text(0, -72, cfg.name.toUpperCase(), {
       fontFamily: "Impact, sans-serif",
-      fontSize: "12px",
+      fontSize: "13px",
       color: "#ffd400",
       stroke: "#000000",
-      strokeThickness: 3
+      strokeThickness: 4
     }).setOrigin(0.5);
     bodyGroup.add(tag);
 
@@ -167,45 +426,97 @@ class BrawlerScene extends Phaser.Scene {
       name: cfg.name,
       container,
       bodyGroup,
+      legL,
+      legR,
+      arm,
+      cape,
+      walkPhase: 0,
       facing: 1,
       z: 0,
       vz: 0,
-      hp: 120,
-      maxHp: 120,
+      hp: 130,
+      maxHp: 130,
       ultCharge: 0,
       powers: { ...powers },
-      cooldowns: { p1: 0, p2: 0, p3: 0 },
+      cooldowns: { slot1: 0, slot2: 0, slot3: 0 },
       invulnUntil: 0
     };
   }
 
   spawnEnemy(x, y, kind, bossCfg) {
     const isBoss = Boolean(bossCfg);
-    const scale = isBoss ? 1.45 : 1.0;
+    const scale = isBoss ? 1.48 : (kind === "mutant" ? 1.15 : 1.0);
     const container = this.add.container(x, y);
 
-    const shadow = this.add.ellipse(0, 26 * scale, 40 * scale, 13 * scale, 0x000000, 0.45);
+    const shadow = this.add.ellipse(0, 28 * scale, 42 * scale, 13 * scale, 0x000000, 0.48);
     container.add(shadow);
 
     const body = this.add.graphics();
-    const mainColor = isBoss ? bossCfg.color : (kind === "doombot" ? 0x166534 : kind === "drone" ? 0x475569 : kind === "mutant" ? 0x7e22ce : 0x991b1b);
-    const accent = isBoss ? bossCfg.accent : 0xfacc15;
-
     body.lineStyle(3, 0x000000, 1);
-    body.fillStyle(mainColor, 1);
-    body.fillRoundedRect(-17 * scale, -18 * scale, 34 * scale, 40 * scale, 7);
-    body.strokeRoundedRect(-17 * scale, -18 * scale, 34 * scale, 40 * scale, 7);
-    // Head / Helmet
-    body.fillStyle(accent, 1);
-    body.fillCircle(0, -30 * scale, 16 * scale);
-    body.strokeCircle(0, -30 * scale, 16 * scale);
-    // Angry glowing eyes
-    body.fillStyle(0xff1e42, 1);
-    body.fillRect(-8 * scale, -33 * scale, 6 * scale, 4 * scale);
-    body.fillRect(2 * scale, -33 * scale, 6 * scale, 4 * scale);
+
+    if (isBoss && bossCfg.isDoom) {
+      // DOCTOR DOOM — Emerald Cloak, Cape, Silver Mask, Glowing Green Gauntlets
+      body.fillStyle(0x14532d, 1);
+      body.fillTriangle(-28, -22, 28, -22, 0, 38);
+      body.strokeTriangle(-28, -22, 28, -22, 0, 38);
+      body.fillStyle(0x166534, 1);
+      body.fillRoundedRect(-22, -24, 44, 52, 10);
+      body.strokeRoundedRect(-22, -24, 44, 52, 10);
+      // Hood
+      body.fillStyle(0x15803d, 1);
+      body.fillCircle(0, -42, 24);
+      body.strokeCircle(0, -42, 24);
+      // Iron Faceplate
+      body.fillStyle(0xcbd5e1, 1);
+      body.fillRoundedRect(-14, -52, 28, 22, 6);
+      body.strokeRoundedRect(-14, -52, 28, 22, 6);
+      // Glowing green eyes
+      body.fillStyle(0x4ade80, 1);
+      body.fillRect(-10, -45, 7, 4);
+      body.fillRect(3, -45, 7, 4);
+      // Gold clasp medallions
+      body.fillStyle(0xfacc15, 1);
+      body.fillCircle(-12, -16, 5);
+      body.fillCircle(12, -16, 5);
+    } else if (kind === "drone") {
+      // Hovering Security Drone
+      body.fillStyle(0x64748b, 1);
+      body.fillCircle(0, -18, 20);
+      body.strokeCircle(0, -18, 20);
+      body.fillStyle(0x0f172a, 1);
+      body.fillCircle(0, -18, 10);
+      body.fillStyle(0xff1e42, 1);
+      body.fillCircle(0, -18, 5);
+    } else {
+      const mainColor = isBoss ? bossCfg.color : (kind === "doombot" ? 0x166534 : kind === "mutant" ? 0x7e22ce : kind === "trooper" ? 0x0369a1 : 0x991b1b);
+      const accent = isBoss ? bossCfg.accent : (kind === "doombot" ? 0xcbd5e1 : 0xfacc15);
+
+      // Torso + Shoulders
+      body.fillStyle(mainColor, 1);
+      body.fillRoundedRect(-18 * scale, -18 * scale, 36 * scale, 42 * scale, 8);
+      body.strokeRoundedRect(-18 * scale, -18 * scale, 36 * scale, 42 * scale, 8);
+      // Armor chest plate
+      body.fillStyle(accent, 0.85);
+      body.fillRoundedRect(-12 * scale, -10 * scale, 24 * scale, 12 * scale, 4);
+      // Head / Helmet
+      body.fillStyle(accent, 1);
+      body.fillCircle(0, -32 * scale, 16 * scale);
+      body.strokeCircle(0, -32 * scale, 16 * scale);
+      // Rhino horn for Boss 1
+      if (isBoss && bossCfg.name.includes("RHINO")) {
+        body.fillStyle(0xe2e8f0, 1);
+        body.fillTriangle(8 * scale, -32 * scale, 26 * scale, -44 * scale, 12 * scale, -22 * scale);
+        body.strokeTriangle(8 * scale, -32 * scale, 26 * scale, -44 * scale, 12 * scale, -22 * scale);
+      }
+      // Angry glowing eyes
+      body.fillStyle(0xff1e42, 1);
+      body.fillRect(-9 * scale, -35 * scale, 7 * scale, 4 * scale);
+      body.fillRect(2 * scale, -35 * scale, 7 * scale, 4 * scale);
+    }
+
     container.add(body);
 
-    const maxHp = isBoss ? bossCfg.hp : (kind === "doombot" ? 85 : kind === "trooper" ? 70 : 55);
+    const maxHp = isBoss ? bossCfg.hp : (kind === "doombot" ? 85 : kind === "trooper" ? 70 : kind === "mutant" ? 75 : 55);
     const enemy = {
       container,
       body,
@@ -215,11 +526,12 @@ class BrawlerScene extends Phaser.Scene {
       name: isBoss ? bossCfg.name : kind.toUpperCase(),
       hp: maxHp,
       maxHp,
-      speed: isBoss ? bossCfg.speed : 76 + Math.random() * 26,
+      speed: isBoss ? bossCfg.speed : 78 + Math.random() * 24,
       dmg: isBoss ? bossCfg.dmg : 10,
       attackCd: 0,
       stunUntil: 0,
-      shootCd: 1400
+      shootCd: 1400,
+      hoverPhase: Math.random() * 6
     };
 
     this.enemies.push(enemy);
@@ -237,7 +549,7 @@ class BrawlerScene extends Phaser.Scene {
         for (let i = 0; i < group.count; i++) {
           const side = i % 2 === 0 ? 1 : -1;
           const sx = Phaser.Math.Clamp(
-            side > 0 ? spawnBaseX + i * 35 : Math.max(60, wave.lockX - 420 - i * 30),
+            side > 0 ? spawnBaseX + i * 38 : Math.max(60, wave.lockX - 420 - i * 32),
             60,
             WORLD_WIDTH - 60
           );
@@ -249,8 +561,28 @@ class BrawlerScene extends Phaser.Scene {
 
     if (wave.boss) {
       this.spawnEnemy(Math.min(WORLD_WIDTH - 90, wave.lockX + 360), 385, "boss", wave.boss);
-      this.cameras.main.shake(220, 0.008);
+      this.cameras.main.shake(260, 0.01);
+      this.spawnComicCallout(wave.lockX + 180, 260, wave.boss.name + "!", "#ff4d6d");
     }
+  }
+
+  spawnComicCallout(x, y, text, color) {
+    const txt = this.add.text(x, y, text, {
+      fontFamily: "Impact, sans-serif",
+      fontSize: "24px",
+      color: color || "#ffd400",
+      stroke: "#000000",
+      strokeThickness: 5
+    }).setOrigin(0.5).setDepth(1300).setAngle(Phaser.Math.Between(-12, 12));
+
+    this.tweens.add({
+      targets: txt,
+      y: y - 42,
+      scale: 1.25,
+      alpha: 0,
+      duration: 520,
+      onComplete: () => txt.destroy()
+    });
   }
 
   firePower(slotKey, time) {
@@ -268,46 +600,68 @@ class BrawlerScene extends Phaser.Scene {
       return;
     }
 
-    if (time < p.cooldowns[slotKey]) return;
+    if (time < (p.cooldowns[slotKey] || 0)) return;
     const pwr = window.GAME_CONFIG.EASY_POWERS.find((x) => x.id === powerId);
     if (!pwr) return;
     p.cooldowns[slotKey] = time + pwr.cd;
 
-    // Punch lean animation
-    this.tweens.add({
-      targets: p.bodyGroup,
-      x: p.facing * 12,
-      duration: 70,
-      yoyo: true
-    });
+    // Punch & arm thrust animation
+    this.tweens.add({ targets: p.bodyGroup, x: p.facing * 12, duration: 75, yoyo: true });
+    this.tweens.add({ targets: p.arm, x: 20, duration: 75, yoyo: true });
 
     if (pwr.type === "melee" || pwr.type === "dash_melee") {
       if (pwr.type === "dash_melee") {
-        p.container.x = Phaser.Math.Clamp(p.container.x + p.facing * 55, 40, WORLD_WIDTH - 40);
+        p.container.x = Phaser.Math.Clamp(p.container.x + p.facing * 60, 40, WORLD_WIDTH - 40);
       }
-      // Visual slash arc
-      const fx = this.add.circle(p.container.x + p.facing * 42, p.container.y - 16, 26, pwr.color, 0.7);
-      fx.setDepth(999);
-      this.tweens.add({ targets: fx, scale: 1.5, alpha: 0, duration: 150, onComplete: () => fx.destroy() });
+      // Comic slash crescent VFX
+      const slash = this.add.graphics();
+      slash.lineStyle(5, pwr.color, 1);
+      slash.beginPath();
+      slash.arc(0, 0, 32, -0.9, 0.9);
+      slash.strokePath();
+      slash.setPosition(p.container.x + p.facing * 38, p.container.y - 16);
+      slash.scaleX = p.facing;
+      slash.setDepth(999);
+      this.tweens.add({ targets: slash, scaleX: p.facing * 1.4, scaleY: 1.4, alpha: 0, duration: 160, onComplete: () => slash.destroy() });
 
       this.enemies.forEach((e) => {
         const dx = (e.container.x - p.container.x) * p.facing;
         const dy = Math.abs(e.container.y - p.container.y);
-        if (dx > -20 && dx < pwr.range && dy < 44) {
-          this.damageEnemy(e, pwr.dmg, pwr.knockback || 30, pwr.stun || 0);
+        if (dx > -22 && dx < pwr.range && dy < 46) {
+          this.damageEnemy(e, pwr.dmg, pwr.knockback || 34, pwr.stun || 0);
         }
       });
     } else if (pwr.type === "projectile") {
-      const proj = this.add.rectangle(p.container.x + p.facing * 28, p.container.y - 20, 28, 10, pwr.color);
-      proj.setStrokeStyle(2, 0x000000);
+      const proj = this.add.graphics();
+      if (pwr.id === "shield") {
+        proj.lineStyle(2, 0x000000, 1);
+        proj.fillStyle(0xdc2626, 1); proj.fillCircle(0, 0, 12); proj.strokeCircle(0, 0, 12);
+        proj.fillStyle(0xffffff, 1); proj.fillCircle(0, 0, 7);
+        proj.fillStyle(0x1d4ed8, 1); proj.fillCircle(0, 0, 4);
+      } else if (pwr.id === "cards") {
+        proj.lineStyle(2, 0x000000, 1);
+        proj.fillStyle(0xf472b6, 1); proj.fillRoundedRect(-9, -6, 18, 12, 2); proj.strokeRoundedRect(-9, -6, 18, 12, 2);
+      } else if (pwr.id === "batarang") {
+        proj.lineStyle(2, 0x000000, 1);
+        proj.fillStyle(0xfacc15, 1); proj.fillTriangle(-12, -5, 12, -5, 0, 7); proj.strokeTriangle(-12, -5, 12, -5, 0, 7);
+      } else if (pwr.id === "optic") {
+        proj.fillStyle(0xff0033, 0.45); proj.fillRoundedRect(-22, -7, 44, 14, 5);
+        proj.fillStyle(0xffffff, 0.95); proj.fillRoundedRect(-18, -3, 36, 6, 3);
+      } else {
+        proj.lineStyle(2, 0x000000, 1);
+        proj.fillStyle(pwr.color, 1); proj.fillCircle(0, 0, 10); proj.strokeCircle(0, 0, 10);
+        proj.fillStyle(0xffffff, 0.8); proj.fillCircle(0, 0, 4);
+      }
+      proj.setPosition(p.container.x + p.facing * 28, p.container.y - 22);
       proj.setDepth(999);
       this.projectiles.push({
         sprite: proj,
-        vx: p.facing * 520,
+        vx: p.facing * 540,
         startX: proj.x,
         range: pwr.range,
         dmg: pwr.dmg,
         stun: pwr.stun || 0,
+        spin: ["shield", "batarang", "cards"].includes(pwr.id),
         fromPlayer: true
       });
     }
@@ -315,34 +669,28 @@ class BrawlerScene extends Phaser.Scene {
 
   executeUltimate(ult) {
     const p = this.player;
-    this.cameras.main.shake(380, 0.015);
-    this.cameras.main.flash(200, 255, 230, 120);
+    this.cameras.main.shake(420, 0.018);
+    this.cameras.main.flash(220, 255, 235, 140);
+    this.spawnComicCallout(p.container.x, p.container.y - 95, ult.name + "!", "#ffd400");
 
     if (ult.type === "beam") {
-      const beam = this.add.rectangle(
-        p.container.x + p.facing * 260,
-        p.container.y - 24,
-        520,
-        46,
-        ult.color,
-        0.9
-      );
-      beam.setDepth(1000);
-      this.tweens.add({ targets: beam, scaleY: 0.1, alpha: 0, duration: 420, onComplete: () => beam.destroy() });
+      const outer = this.add.rectangle(p.container.x + p.facing * 270, p.container.y - 24, 540, 54, ult.color, 0.85).setDepth(1000);
+      const core = this.add.rectangle(p.container.x + p.facing * 270, p.container.y - 24, 540, 20, 0xffffff, 0.95).setDepth(1001);
+      this.tweens.add({ targets: [outer, core], scaleY: 0.05, alpha: 0, duration: 460, onComplete: () => { outer.destroy(); core.destroy(); } });
       this.enemies.forEach((e) => {
         const dx = (e.container.x - p.container.x) * p.facing;
         const dy = Math.abs(e.container.y - p.container.y);
-        if (dx > -30 && dx < 540 && dy < 85) {
-          this.damageEnemy(e, ult.dmg, 120, 600);
+        if (dx > -30 && dx < 560 && dy < 90) {
+          this.damageEnemy(e, ult.dmg, 130, 650);
         }
       });
     } else {
-      const ring = this.add.circle(p.container.x, p.container.y, 40, ult.color, 0.65);
-      ring.setDepth(1000);
-      this.tweens.add({ targets: ring, scale: 8, alpha: 0, duration: 450, onComplete: () => ring.destroy() });
+      const ring = this.add.circle(p.container.x, p.container.y, 40, ult.color, 0.7).setDepth(1000);
+      ring.setStrokeStyle(6, 0xffffff);
+      this.tweens.add({ targets: ring, scale: 8.5, alpha: 0, duration: 480, onComplete: () => ring.destroy() });
       this.enemies.forEach((e) => {
-        if (Phaser.Math.Distance.Between(p.container.x, p.container.y, e.container.x, e.container.y) < 340) {
-          this.damageEnemy(e, ult.dmg, 110, 700);
+        if (Phaser.Math.Distance.Between(p.container.x, p.container.y, e.container.x, e.container.y) < 360) {
+          this.damageEnemy(e, ult.dmg, 120, 750);
         }
       });
     }
@@ -353,20 +701,32 @@ class BrawlerScene extends Phaser.Scene {
     enemy.container.x = Phaser.Math.Clamp(enemy.container.x + this.player.facing * knockback * 0.4, 40, WORLD_WIDTH - 40);
     if (stunMs) enemy.stunUntil = this.time.now + stunMs;
 
-    // Charge ultimate bar
-    this.player.ultCharge = Math.min(100, this.player.ultCharge + 8);
+    this.player.ultCharge = Math.min(100, this.player.ultCharge + 9);
 
-    // Floating damage text
-    const txt = this.add.text(enemy.container.x, enemy.container.y - 55, "-" + dmg, {
-      fontFamily: "Impact, sans-serif",
-      fontSize: "18px",
-      color: "#ffd400",
-      stroke: "#000000",
-      strokeThickness: 3
-    }).setOrigin(0.5).setDepth(1200);
-    this.tweens.add({ targets: txt, y: txt.y - 32, alpha: 0, duration: 420, onComplete: () => txt.destroy() });
+    // Hit flash
+    this.tweens.add({ targets: enemy.container, alpha: 0.35, duration: 60, yoyo: true });
+
+    // Comic impact spark
+    const spark = this.add.star(enemy.container.x, enemy.container.y - 20, 5, 8, 22, 0xfef08a).setDepth(1150);
+    this.tweens.add({ targets: spark, scale: 1.4, alpha: 0, duration: 180, onComplete: () => spark.destroy() });
+
+    // Damage number or comic word on big hits
+    const label = dmg >= 30 ? COMIC_WORDS[Math.floor(Math.random() * COMIC_WORDS.length)] : "-" + dmg;
+    this.spawnComicCallout(enemy.container.x, enemy.container.y - 56, label, dmg >= 30 ? "#ff3b5c" : "#ffd400");
 
     if (enemy.hp <= 0) {
+      // Defeat burst
+      for (let i = 0; i < 6; i++) {
+        const dot = this.add.circle(enemy.container.x, enemy.container.y - 20, 6, 0xfacc15).setDepth(1100);
+        this.tweens.add({
+          targets: dot,
+          x: dot.x + Phaser.Math.Between(-50, 50),
+          y: dot.y + Phaser.Math.Between(-50, 30),
+          alpha: 0,
+          duration: 320,
+          onComplete: () => dot.destroy()
+        });
+      }
       enemy.container.destroy();
       this.enemies = this.enemies.filter((e) => e !== enemy);
       if (enemy.isBoss) this.activeBoss = null;
@@ -378,7 +738,7 @@ class BrawlerScene extends Phaser.Scene {
     if (time < p.invulnUntil) return;
     p.hp = Math.max(0, p.hp - amount);
     p.invulnUntil = time + 650;
-    this.cameras.main.shake(120, 0.007);
+    this.cameras.main.shake(120, 0.008);
     this.tweens.add({ targets: p.bodyGroup, alpha: 0.3, duration: 90, yoyo: true, repeat: 3 });
 
     if (p.hp <= 0) {
@@ -392,7 +752,6 @@ class BrawlerScene extends Phaser.Scene {
     const p = this.player;
     const uiInput = window.GameUI.input;
 
-    // Combine touch + keyboard input
     let dx = uiInput.dx;
     let dy = uiInput.dy;
     if (this.keys.left.isDown || this.keys.aLeft.isDown) dx = -1;
@@ -400,24 +759,36 @@ class BrawlerScene extends Phaser.Scene {
     if (this.keys.up.isDown || this.keys.aUp.isDown) dy = -1;
     if (this.keys.down.isDown || this.keys.aDown.isDown) dy = 1;
 
-    const speed = 225;
+    const speed = 230;
+    const moving = Math.hypot(dx, dy) > 0.12;
     if (Math.abs(dx) > 0.1) p.facing = dx > 0 ? 1 : -1;
-    p.bodyGroup.scaleX = p.facing;
+    p.bodyGroup.scaleX = p.facing * (p.cfg.id === "hulk" ? 1.18 : 1.0);
 
-    // Movement bounds (respect wave arena lock)
+    // Walking leg & cape animation
+    if (moving && p.z === 0) {
+      p.walkPhase += dt * 14;
+      p.legL.y = 10 + Math.sin(p.walkPhase) * 4;
+      p.legR.y = 10 - Math.sin(p.walkPhase) * 4;
+      p.bodyGroup.y = -Math.abs(Math.sin(p.walkPhase)) * 3;
+    } else if (p.z === 0) {
+      p.legL.y = 10;
+      p.legR.y = 10;
+      p.bodyGroup.y = 0;
+    }
+
     const minX = this.waveActive ? Math.max(40, this.waveLockedX - 420) : 40;
     const maxX = this.waveActive ? Math.min(WORLD_WIDTH - 40, this.waveLockedX + 440) : WORLD_WIDTH - 40;
     p.container.x = Phaser.Math.Clamp(p.container.x + dx * speed * dt, minX, maxX);
     p.container.y = Phaser.Math.Clamp(p.container.y + dy * speed * 0.75 * dt, LANE_MIN_Y, LANE_MAX_Y);
     p.container.setDepth(p.container.y);
 
-    // Jump physics (fake Z-axis for 2.5D)
+    // Jump physics
     if ((uiInput.jump || Phaser.Input.Keyboard.JustDown(this.keys.jump)) && p.z === 0) {
-      p.vz = 420;
+      p.vz = 430;
     }
     if (p.z > 0 || p.vz > 0) {
       p.z += p.vz * dt;
-      p.vz -= 1200 * dt;
+      p.vz -= 1220 * dt;
       if (p.z <= 0) { p.z = 0; p.vz = 0; }
       p.bodyGroup.y = -p.z;
     }
@@ -428,13 +799,13 @@ class BrawlerScene extends Phaser.Scene {
     if (uiInput.p3 || this.keys.p3.isDown) this.firePower("slot3", time);
     if (uiInput.ult || this.keys.ult.isDown) this.firePower("ult", time);
 
-    // Trigger next wave when walking right
+    // Trigger wave
     const currentWave = this.levelCfg.waves[this.waveIndex];
     if (!this.waveActive && currentWave && p.container.x >= currentWave.lockX - 60) {
       this.triggerWave(currentWave);
     }
 
-    // Wave clear check
+    // Wave clear
     if (this.waveActive && this.enemies.length === 0) {
       this.waveActive = false;
       this.waveIndex++;
@@ -443,15 +814,16 @@ class BrawlerScene extends Phaser.Scene {
       }
     }
 
-    // Update projectiles
+    // Projectiles
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const pr = this.projectiles[i];
       pr.sprite.x += pr.vx * dt;
+      if (pr.spin) pr.sprite.rotation += dt * 16;
       let hit = false;
 
       if (pr.fromPlayer) {
         for (const e of this.enemies) {
-          if (Math.abs(pr.sprite.x - e.container.x) < 28 && Math.abs(pr.sprite.y - (e.container.y - 20)) < 36) {
+          if (Math.abs(pr.sprite.x - e.container.x) < 30 && Math.abs(pr.sprite.y - (e.container.y - 20)) < 38) {
             this.damageEnemy(e, pr.dmg, 24, pr.stun);
             hit = true;
             break;
@@ -470,9 +842,13 @@ class BrawlerScene extends Phaser.Scene {
       }
     }
 
-    // Update enemies
+    // Enemies
     this.enemies.forEach((e) => {
       e.container.setDepth(e.container.y);
+      if (e.kind === "drone") {
+        e.hoverPhase += dt * 5;
+        e.body.y = Math.sin(e.hoverPhase) * 6;
+      }
       if (time < e.stunUntil) return;
 
       const distX = p.container.x - e.container.x;
@@ -487,23 +863,22 @@ class BrawlerScene extends Phaser.Scene {
         this.damagePlayer(e.dmg, time);
       }
 
-      // Doctor Doom & Boss mystic energy blasts
       if (e.isBoss && time > e.shootCd && dist > 110) {
-        e.shootCd = time + (e.bossCfg.isDoom ? 1600 : 2400);
-        const bolt = this.add.circle(e.container.x, e.container.y - 24, 10, e.bossCfg.isDoom ? 0x22c55e : 0xf97316);
-        bolt.setDepth(999);
+        e.shootCd = time + (e.bossCfg.isDoom ? 1550 : 2300);
+        const bolt = this.add.circle(e.container.x, e.container.y - 24, 11, e.bossCfg.isDoom ? 0x22c55e : 0xf97316).setDepth(999);
+        bolt.setStrokeStyle(3, 0xffffff);
         this.projectiles.push({
           sprite: bolt,
-          vx: (distX >= 0 ? 1 : -1) * 320,
+          vx: (distX >= 0 ? 1 : -1) * 330,
           startX: bolt.x,
-          range: 460,
+          range: 480,
           dmg: Math.round(e.dmg * 0.8),
           fromPlayer: false
         });
       }
     });
 
-    // Update HUD ~10x/sec
+    // HUD
     this.hudTimer += delta;
     if (this.hudTimer > 100) {
       this.hudTimer = 0;

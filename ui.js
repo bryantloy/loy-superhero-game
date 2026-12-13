@@ -51,14 +51,16 @@ window.GameUI = (function () {
     bindLobbyEvents();
     bindTouchControls();
 
-    // Portrait hint check
+    // Portrait hint check — only show during active gameplay, NEVER block lobby scrolling!
     const checkOrient = () => {
-      if (window.innerHeight > window.innerWidth && window.innerWidth < 768) {
-        els["rotate-hint"].classList.add("active-portrait");
+      const inGame = !els["hud-overlay"].classList.contains("hidden");
+      if (inGame && window.innerHeight > window.innerWidth && window.innerWidth < 768) {
+        els["rotate-hint"].classList.remove("hidden");
       } else {
-        els["rotate-hint"].classList.remove("active-portrait");
+        els["rotate-hint"].classList.add("hidden");
       }
     };
+    window._checkOrient = checkOrient;
     window.addEventListener("resize", checkOrient);
     checkOrient();
   }
@@ -69,7 +71,10 @@ window.GameUI = (function () {
       const chip = document.createElement("div");
       chip.className = "pick-chip" + (f.id === selection.fighterId ? " selected" : "");
       const hex = "#" + f.suitColor.toString(16).padStart(6, "0");
-      chip.innerHTML = `<span class="chip-title"><span class="chip-dot" style="background:${hex}"></span>${f.name}</span>
+      const avatarHtml = f.headImg
+        ? `<img src="${f.headImg}" alt="${f.name}" style="width:42px;height:42px;object-fit:contain;display:block;margin:0 auto 4px;filter:drop-shadow(2px 2px 0 #000);" />`
+        : "";
+      chip.innerHTML = `${avatarHtml}<span class="chip-title"><span class="chip-dot" style="background:${hex}"></span>${f.name}</span>
         <span class="chip-desc">${f.type === "family" ? "Family Hero" : "Classic Hero"}</span>`;
       chip.onclick = () => {
         selection.fighterId = f.id;
@@ -190,6 +195,7 @@ window.GameUI = (function () {
       els["end-overlay"].classList.add("hidden");
       els["hud-overlay"].classList.add("hidden");
       els["lobby-overlay"].classList.remove("hidden");
+      if (window._checkOrient) window._checkOrient();
       selection.slot3 = null;
       selection.slot4Ultimate = null;
     };
@@ -223,6 +229,7 @@ window.GameUI = (function () {
     els["lobby-overlay"].classList.add("hidden");
     els["hud-overlay"].classList.remove("hidden");
     refreshActionButtons();
+    if (window._checkOrient) window._checkOrient();
     if (window.startBrawlerRun) window.startBrawlerRun(payload);
   }
 
