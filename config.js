@@ -30,10 +30,10 @@ window.GAME_CONFIG = {
   // Easy Powers (Pick 2 at Start, Unlock 3rd after Level 1 Boss)
   EASY_POWERS: [
     { id: "claws",     name: "Claw Slash",    hero: "Wolverine", type: "melee",      dmg: 22, range: 78,  cd: 280, color: 0xe2e8f0, desc: "Fast close slashes" },
-    { id: "optic",     name: "Optic Zap",     hero: "Cyclops",   type: "projectile", dmg: 20, range: 360, cd: 480, color: 0xff1e42, desc: "Red laser bolt" },
+    { id: "optic",     name: "Optic Zap",     hero: "Cyclops",   type: "projectile", dmg: 30, range: 400, cd: 420, color: 0xff1e42, desc: "Piercing red laser", pierce: true },
     { id: "repulsor",  name: "Repulsor Blast",hero: "Iron Man",  type: "projectile", dmg: 22, range: 300, cd: 450, color: 0x38bdf8, desc: "Cyan palm blast" },
     { id: "webzip",    name: "Web Snare",     hero: "Spider-Man",type: "projectile", dmg: 14, range: 280, cd: 550, color: 0xf8fafc, desc: "Stuns & slows foes", stun: 900 },
-    { id: "shield",    name: "Shield Toss",   hero: "Cap",       type: "projectile", dmg: 24, range: 320, cd: 520, color: 0xef4444, desc: "Piercing shield" },
+    { id: "shield",    name: "Shield Toss",   hero: "Cap",       type: "projectile", dmg: 26, range: 340, cd: 500, color: 0xef4444, desc: "Piercing shield", pierce: true },
     { id: "hammer",    name: "Hammer Smash",  hero: "Thor",      type: "melee",      dmg: 32, range: 95,  cd: 520, color: 0x60a5fa, desc: "Heavy knockback", knockback: 90 },
     { id: "cards",     name: "Kinetic Cards", hero: "Gambit",    type: "projectile", dmg: 19, range: 310, cd: 360, color: 0xf472b6, desc: "Rapid pink cards" },
     { id: "batarang",  name: "Batarang",      hero: "Batman",    type: "projectile", dmg: 18, range: 320, cd: 380, color: 0xfacc15, desc: "Quick twin toss" },
@@ -61,9 +61,9 @@ window.GAME_CONFIG = {
       accentColor: 0xfacc15,
       unlocksAfter: "slot3",
       waves: [
-        { lockX: 420,  enemies: [{ kind: "thug", count: 4 }] },
-        { lockX: 980,  enemies: [{ kind: "thug", count: 3 }, { kind: "drone", count: 2 }] },
-        { lockX: 1520, boss: { name: "RHINO BRUISER", hp: 320, color: 0x64748b, accent: 0x94a3b8, dmg: 16, speed: 95 } }
+        { lockX: 580,  enemies: [{ kind: "thug", count: 4 }] },
+        { lockX: 1380,  enemies: [{ kind: "thug", count: 3 }, { kind: "drone", count: 2 }] },
+        { lockX: 2180, boss: { name: "RHINO BRUISER", hp: 320, color: 0x64748b, accent: 0x94a3b8, dmg: 16, speed: 95 } }
       ]
     },
     {
@@ -74,9 +74,9 @@ window.GAME_CONFIG = {
       accentColor: 0x38bdf8,
       unlocksAfter: "slot4Ultimate",
       waves: [
-        { lockX: 440,  enemies: [{ kind: "drone", count: 4 }, { kind: "thug", count: 2 }] },
-        { lockX: 1020, enemies: [{ kind: "mutant", count: 4 }, { kind: "drone", count: 2 }] },
-        { lockX: 1560, boss: { name: "OMEGA SENTINEL", hp: 460, color: 0x7e22ce, accent: 0xec4899, dmg: 20, speed: 78 } }
+        { lockX: 600,  enemies: [{ kind: "drone", count: 4 }, { kind: "thug", count: 2 }] },
+        { lockX: 1420, enemies: [{ kind: "mutant", count: 4 }, { kind: "drone", count: 2 }] },
+        { lockX: 2200, boss: { name: "OMEGA SENTINEL", hp: 460, color: 0x7e22ce, accent: 0xec4899, dmg: 20, speed: 78 } }
       ]
     },
     {
@@ -87,9 +87,9 @@ window.GAME_CONFIG = {
       accentColor: 0xef4444,
       unlocksAfter: null,
       waves: [
-        { lockX: 440,  enemies: [{ kind: "trooper", count: 5 }] },
-        { lockX: 1040, enemies: [{ kind: "trooper", count: 4 }, { kind: "drone", count: 3 }] },
-        { lockX: 1580, boss: { name: "AERO-TECH GOBLIN", hp: 560, color: 0x15803d, accent: 0xa855f7, dmg: 22, speed: 120 } }
+        { lockX: 600,  enemies: [{ kind: "trooper", count: 5 }] },
+        { lockX: 1440, enemies: [{ kind: "trooper", count: 4 }, { kind: "drone", count: 3 }] },
+        { lockX: 2220, boss: { name: "AERO-TECH GOBLIN", hp: 560, color: 0x15803d, accent: 0xa855f7, dmg: 22, speed: 120 } }
       ]
     },
     {
@@ -100,9 +100,9 @@ window.GAME_CONFIG = {
       accentColor: 0x22c55e,
       unlocksAfter: "victory",
       waves: [
-        { lockX: 440,  enemies: [{ kind: "doombot", count: 5 }] },
-        { lockX: 1060, enemies: [{ kind: "doombot", count: 4 }, { kind: "trooper", count: 3 }] },
-        { lockX: 1600, boss: { name: "DOCTOR DOOM", hp: 780, color: 0x166534, accent: 0xcbd5e1, dmg: 26, speed: 108, isDoom: true } }
+        { lockX: 600,  enemies: [{ kind: "doombot", count: 5 }] },
+        { lockX: 1460, enemies: [{ kind: "doombot", count: 4 }, { kind: "trooper", count: 3 }] },
+        { lockX: 2240, boss: { name: "DOCTOR DOOM", hp: 780, color: 0x166534, accent: 0xcbd5e1, dmg: 26, speed: 108, isDoom: true } }
       ]
     }
   ]
