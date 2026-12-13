@@ -11,10 +11,10 @@ window.GAME_CONFIG = {
 
   // Playable Fighters: Family "Big-Head" Avatars + Classic Heroes
   FIGHTERS: [
-    { id: "bennett",   name: "Bennett",     type: "family", suitColor: 0x1d4ed8, accentColor: 0xef4444, skinColor: 0xffd1b3, hairColor: 0x5c3a21, headImg: "assets/heads/bennett.png" },
-    { id: "bryant",    name: "Bryant",      type: "family", suitColor: 0x334155, accentColor: 0xfacc15, skinColor: 0xf1bfa0, hairColor: 0x4a2f1d, headImg: "assets/heads/bryant.png" },
-    { id: "brooks",    name: "Brooks",      type: "family", suitColor: 0x991b1b, accentColor: 0x38bdf8, skinColor: 0xffd1b3, hairColor: 0x4a2f1d, headImg: "assets/heads/brooks.png" },
-    { id: "bryson",    name: "Bryson",      type: "family", suitColor: 0x111827, accentColor: 0x22c55e, skinColor: 0xffd1b3, hairColor: 0x3b2416, headImg: "assets/heads/bryson.png" },
+    { id: "bennett",   name: "Bennett",     type: "family", suitColor: 0x1d4ed8, accentColor: 0xef4444, skinColor: 0xffd1b3, hairColor: 0x5c3a21, headImg: "bennett.png" },
+    { id: "bryant",    name: "Bryant",      type: "family", suitColor: 0x334155, accentColor: 0xfacc15, skinColor: 0xf1bfa0, hairColor: 0x4a2f1d, headImg: "bryant.png" },
+    { id: "brooks",    name: "Brooks",      type: "family", suitColor: 0x991b1b, accentColor: 0x38bdf8, skinColor: 0xffd1b3, hairColor: 0x4a2f1d, headImg: "brooks.png" },
+    { id: "bryson",    name: "Bryson",      type: "family", suitColor: 0x111827, accentColor: 0x22c55e, skinColor: 0xffd1b3, hairColor: 0x3b2416, headImg: "bryson.png" },
     { id: "wolverine", name: "Wolverine",   type: "hero",   suitColor: 0xfacc15, accentColor: 0x1d4ed8, skinColor: 0xf1bfa0, hairColor: 0x111827 },
     { id: "cyclops",   name: "Cyclops",     type: "hero",   suitColor: 0x1e40af, accentColor: 0xfacc15, skinColor: 0xf1bfa0, hairColor: 0x6b3e26 },
     { id: "ironman",   name: "Iron Man",    type: "hero",   suitColor: 0xdc2626, accentColor: 0xfacc15, skinColor: 0xfacc15, hairColor: 0xdc2626 },
