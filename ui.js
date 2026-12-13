@@ -1,5 +1,5 @@
 // ============================================================
-// B-SQUAD BRAWLERS — LOBBY, UPGRADE OVERLAY & TOUCH CONTROLS
+// B-SQUAD BRAWLERS — LOBBY, UPGRADE OVERLAY & TOUCH CONTROLS (v8)
 // ============================================================
 
 window.GameUI = (function () {
@@ -24,6 +24,16 @@ window.GameUI = (function () {
 
   const els = {};
 
+  function getLocalProfile() {
+    const fighter = window.GAME_CONFIG.FIGHTERS.find((f) => f.id === selection.fighterId);
+    return {
+      fighterId: selection.fighterId,
+      name: fighter ? fighter.name : "Hero",
+      powers: { ...selection },
+      ready: Boolean(selection.slot1 && selection.slot2)
+    };
+  }
+
   function init() {
     [
       "lobby-overlay", "lobby-step-mode", "lobby-step-loadout",
@@ -39,11 +49,10 @@ window.GameUI = (function () {
       "btn-p1", "btn-p2", "btn-p3", "btn-ult", "btn-jump", "rotate-hint"
     ].forEach((id) => { els[id] = document.getElementById(id); });
 
-    // Show Supabase status hint
     if (window.NetworkManager.isSupabaseConfigured()) {
-      els["network-status"].textContent = "Online 4-Player Rooms: READY (Supabase connected)";
+      els["network-status"].textContent = "Online 4-Player Rooms: READY! Host a room or enter a 4-letter code.";
     } else {
-      els["network-status"].textContent = "Solo / Local Test is ready right now! (Add Supabase keys in config.js later for 4-phone rooms)";
+      els["network-status"].textContent = "Solo / Local Test is ready right now! (Add Supabase keys in config.js for 4-phone rooms)";
     }
 
     buildFighterGrid();
@@ -51,7 +60,6 @@ window.GameUI = (function () {
     bindLobbyEvents();
     bindTouchControls();
 
-    // Portrait hint check — only show during active gameplay, NEVER block lobby scrolling!
     const checkOrient = () => {
       const inGame = !els["hud-overlay"].classList.contains("hidden");
       if (inGame && window.innerHeight > window.innerWidth && window.innerWidth < 768) {
@@ -71,8 +79,9 @@ window.GameUI = (function () {
       const chip = document.createElement("div");
       chip.className = "pick-chip" + (f.id === selection.fighterId ? " selected" : "");
       const hex = "#" + f.suitColor.toString(16).padStart(6, "0");
-      const avatarHtml = f.headImg
-        ? `<img src="${f.headImg}" alt="${f.name}" style="width:42px;height:42px;object-fit:contain;display:block;margin:0 auto 4px;filter:drop-shadow(2px 2px 0 #000);" />`
+      const imgSrc = f.spriteImg || f.headImg;
+      const avatarHtml = imgSrc
+        ? `<img src="${imgSrc}" alt="${f.name}" style="width:64px;height:68px;object-fit:contain;display:block;margin:0 auto 4px;filter:drop-shadow(2px 2px 0 #000);" />`
         : "";
       chip.innerHTML = `${avatarHtml}<span class="chip-title"><span class="chip-dot" style="background:${hex}"></span>${f.name}</span>
         <span class="chip-desc">${f.type === "family" ? "Family Hero" : "Classic Hero"}</span>`;
@@ -106,7 +115,6 @@ window.GameUI = (function () {
         } else if (!selection.slot2) {
           selection.slot2 = p.id;
         } else {
-          // Replace oldest pick
           selection.slot1 = selection.slot2;
           selection.slot2 = p.id;
         }
@@ -121,19 +129,56 @@ window.GameUI = (function () {
 
   function updateStartBtn() {
     const ready = Boolean(selection.slot1 && selection.slot2);
-    els["btn-start-game"].disabled = !ready;
-    els["btn-start-game"].textContent = ready
-      ? (window.NetworkManager.state.isHost ? "START BRAWL!" : "WAITING FOR HOST...")
-      : "FIGHT! (PICK 2 POWERS)";
+    const isHost = window.NetworkManager.state.isHost;
+    els["btn-start-game"].disabled = !ready || !isHost;
+    if (!ready) {
+      els["btn-start-game"].textContent = "FIGHT! (PICK 2 POWERS)";
+    } else if (!isHost) {
+      els["btn-start-game"].textContent = "READY! WAITING FOR HOST...";
+    } else {
+      els["btn-start-game"].textContent = "START BRAWL!";
+    }
   }
 
   function syncProfile() {
-    const fighter = window.GAME_CONFIG.FIGHTERS.find((f) => f.id === selection.fighterId);
-    window.NetworkManager.updateProfile({
+    window.NetworkManager.updateProfile(getLocalProfile());
+  }
+
+  function buildPartyRoster() {
+    const nm = window.NetworkManager.state;
+    const localEntry = {
+      playerId: nm.playerId,
+      isHost: nm.isHost,
       fighterId: selection.fighterId,
-      name: fighter ? fighter.name : "Hero",
-      powers: { ...selection }
+      powers: {
+        slot1: selection.slot1 || "claws",
+        slot2: selection.slot2 || "optic",
+        slot3: null,
+        slot4Ultimate: null
+      }
+    };
+
+    if (nm.mode !== "online") return [localEntry];
+
+    const list = [];
+    const peers = Object.values(nm.peers || {});
+    peers.forEach((peer) => {
+      if (peer.playerId === nm.playerId) return;
+      list.push({
+        playerId: peer.playerId,
+        isHost: Boolean(peer.isHost),
+        fighterId: peer.fighterId || "bryant",
+        powers: {
+          slot1: (peer.powers && peer.powers.slot1) || "claws",
+          slot2: (peer.powers && peer.powers.slot2) || "optic",
+          slot3: null,
+          slot4Ultimate: null
+        }
+      });
     });
+
+    // Always put Host first, cap at 4 players
+    return [localEntry, ...list].slice(0, 4);
   }
 
   function bindLobbyEvents() {
@@ -144,8 +189,9 @@ window.GameUI = (function () {
 
     els["btn-host-room"].onclick = async () => {
       try {
-        els["network-status"].textContent = "Creating room...";
-        const code = await window.NetworkManager.joinRoom(null, true, { fighterId: selection.fighterId });
+        els["network-status"].textContent = "Creating online room...";
+        const code = await window.NetworkManager.joinRoom(null, true, getLocalProfile());
+        els["network-status"].textContent = "Room " + code + " live! Share this code with the boys.";
         enterLoadoutStep(code);
       } catch (err) {
         els["network-status"].textContent = err.message;
@@ -160,7 +206,8 @@ window.GameUI = (function () {
       }
       try {
         els["network-status"].textContent = "Joining room " + code + "...";
-        await window.NetworkManager.joinRoom(code, false, { fighterId: selection.fighterId });
+        await window.NetworkManager.joinRoom(code, false, getLocalProfile());
+        els["network-status"].textContent = "Joined room " + code + "!";
         enterLoadoutStep(code);
       } catch (err) {
         els["network-status"].textContent = err.message;
@@ -171,22 +218,24 @@ window.GameUI = (function () {
       window.NetworkManager.leaveRoom();
       els["lobby-step-loadout"].classList.add("hidden");
       els["lobby-step-mode"].classList.remove("hidden");
+      els["party-roster-chips"].textContent = "";
     };
 
     els["btn-start-game"].onclick = () => {
       if (!selection.slot1 || !selection.slot2) return;
+      if (!window.NetworkManager.state.isHost) return;
       selection.slot3 = null;
       selection.slot4Ultimate = null;
+
+      const roster = buildPartyRoster();
       const launchPayload = {
         levelIndex: 0,
-        localPlayer: {
-          playerId: window.NetworkManager.state.playerId,
-          fighterId: selection.fighterId,
-          powers: { ...selection }
-        }
+        roster,
+        localPlayerId: window.NetworkManager.state.playerId
       };
-      if (window.NetworkManager.state.mode === "online" && window.NetworkManager.state.isHost) {
-        window.NetworkManager.broadcastStart({ levelIndex: 0 });
+
+      if (window.NetworkManager.state.mode === "online") {
+        window.NetworkManager.broadcastStart({ levelIndex: 0, roster });
       }
       startGame(launchPayload);
     };
@@ -198,21 +247,31 @@ window.GameUI = (function () {
       if (window._checkOrient) window._checkOrient();
       selection.slot3 = null;
       selection.slot4Ultimate = null;
+      updateStartBtn();
     };
 
     window.NetworkManager.state.onPeersChanged = (peers) => {
-      const names = Object.values(peers).map((p) => p.name || "Hero");
-      els["party-roster-chips"].textContent = `SQUAD (${names.length}/4): ` + names.join(", ");
+      const entries = Object.values(peers).map((p) => {
+        const tag = (p.name || "Hero") + (p.ready ? " ✓" : " ...");
+        return p.isHost ? "★ " + tag : tag;
+      });
+      els["party-roster-chips"].textContent = `SQUAD (${entries.length}/4): ` + entries.join(" | ");
     };
 
-    window.NetworkManager.state.onStartGame = () => {
+    window.NetworkManager.state.onStartGame = (payload) => {
+      selection.slot3 = null;
+      selection.slot4Ultimate = null;
+      // Ensure local powers are synced if guest hadn't picked yet
+      const roster = (payload && payload.roster) || buildPartyRoster();
+      const me = roster.find((r) => r.playerId === window.NetworkManager.state.playerId);
+      if (me && me.powers) {
+        selection.slot1 = me.powers.slot1;
+        selection.slot2 = me.powers.slot2;
+      }
       startGame({
-        levelIndex: 0,
-        localPlayer: {
-          playerId: window.NetworkManager.state.playerId,
-          fighterId: selection.fighterId,
-          powers: { ...selection }
-        }
+        levelIndex: (payload && payload.levelIndex) || 0,
+        roster,
+        localPlayerId: window.NetworkManager.state.playerId
       });
     };
   }
@@ -227,6 +286,8 @@ window.GameUI = (function () {
 
   function startGame(payload) {
     els["lobby-overlay"].classList.add("hidden");
+    els["upgrade-overlay"].classList.add("hidden");
+    els["end-overlay"].classList.add("hidden");
     els["hud-overlay"].classList.remove("hidden");
     refreshActionButtons();
     if (window._checkOrient) window._checkOrient();
@@ -280,6 +341,9 @@ window.GameUI = (function () {
 
     els["upgrade-grid"].innerHTML = "";
     els["btn-confirm-upgrade"].disabled = true;
+    els["btn-confirm-upgrade"].textContent = window.NetworkManager.state.isHost
+      ? "EQUIP & NEXT LEVEL ➔"
+      : "EQUIP POWER ✓";
 
     pool.forEach((p) => {
       const chip = document.createElement("div");
@@ -300,36 +364,44 @@ window.GameUI = (function () {
       else selection.slot3 = chosenId;
       els["upgrade-overlay"].classList.add("hidden");
       refreshActionButtons();
-      onComplete({ ...selection });
+      if (onComplete) onComplete({ ...selection });
     };
 
     els["upgrade-overlay"].classList.remove("hidden");
+  }
+
+  function hideUpgradeModal() {
+    els["upgrade-overlay"].classList.add("hidden");
   }
 
   function updateHUD(data) {
     els["stage-name"].textContent = data.levelName;
     els["wave-counter"].textContent = `WAVE ${data.waveNum} / ${data.totalWaves}`;
 
-    // Party Bars
+    const localId = window.NetworkManager.state.playerId;
+
+    // Party Bars (shows all 1–4 players)
     els["party-bars"].innerHTML = data.players.map((pl) => {
       const hpPct = Math.max(0, Math.round((pl.hp / pl.maxHp) * 100));
       const ultPct = Math.min(100, Math.round(pl.ultCharge));
-      return `<div class="player-hud-card">
-        <div class="player-hud-name"><span>${pl.name}</span><span>${pl.hp} HP</span></div>
+      const statusTxt = pl.downed ? '<span style="color:#ff4d6d;">REVIVE!</span>' : `${pl.hp} HP`;
+      const isMe = pl.playerId === localId;
+      const borderStyle = isMe ? "border-color:#ffd400;" : "";
+      return `<div class="player-hud-card" style="${borderStyle}">
+        <div class="player-hud-name"><span>${pl.name}</span><span>${statusTxt}</span></div>
         <div class="bar-bg"><div class="hp-fill" style="width:${hpPct}%"></div></div>
         <div class="bar-bg"><div class="ult-fill" style="width:${ultPct}%"></div></div>
       </div>`;
     }).join("");
 
-    // Ult button glow
-    const me = data.players[0];
-    if (me && selection.slot4Ultimate && me.ultCharge >= 100) {
+    // Ult button glow for the local player
+    const me = data.players.find((pl) => pl.playerId === localId) || data.players[0];
+    if (me && selection.slot4Ultimate && me.ultCharge >= 100 && !me.downed) {
       els["btn-ult"].classList.add("ready");
     } else {
       els["btn-ult"].classList.remove("ready");
     }
 
-    // Boss bar
     if (data.boss) {
       els["boss-bar-wrap"].classList.remove("hidden");
       els["boss-name"].textContent = data.boss.name;
@@ -338,13 +410,13 @@ window.GameUI = (function () {
       els["boss-bar-wrap"].classList.add("hidden");
     }
 
-    // GO arrow
     if (data.showGo) els["go-arrow"].classList.remove("hidden");
     else els["go-arrow"].classList.add("hidden");
   }
 
   function showEndScreen(victory) {
-    els["end-title"].textContent = victory ? "VICTORY! DOOM DEFEATED!" : "KNOCKED OUT!";
+    els["upgrade-overlay"].classList.add("hidden");
+    els["end-title"].textContent = victory ? "VICTORY! DOOM DEFEATED!" : "SQUAD KNOCKED OUT!";
     els["end-subtitle"].textContent = victory
       ? "The B-Squad saved the universe! Ready to draft new powers?"
       : "Shake it off and jump back into the fight!";
@@ -391,7 +463,6 @@ window.GameUI = (function () {
     zone.addEventListener("pointerup", (e) => { if (e.pointerId === activeTouchId) resetStick(); });
     zone.addEventListener("pointercancel", resetStick);
 
-    // Action buttons
     [["btn-p1", "p1"], ["btn-p2", "p2"], ["btn-p3", "p3"], ["btn-ult", "ult"], ["btn-jump", "jump"]].forEach(([id, key]) => {
       const btn = els[id];
       btn.addEventListener("pointerdown", (e) => { e.preventDefault(); input[key] = true; });
@@ -400,7 +471,10 @@ window.GameUI = (function () {
     });
   }
 
-  return { init, input, selection, updateHUD, showUpgradeModal, showEndScreen, refreshActionButtons };
+  return {
+    init, input, selection, updateHUD,
+    showUpgradeModal, hideUpgradeModal, showEndScreen, refreshActionButtons
+  };
 })();
 
 window.addEventListener("DOMContentLoaded", () => window.GameUI.init());

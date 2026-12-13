@@ -1,5 +1,5 @@
 // ============================================================
-// B-SQUAD BRAWLERS — MULTIPLAYER ROOMS (Supabase Realtime)
+// B-SQUAD BRAWLERS — 4-PLAYER MULTIPLAYER (Supabase Realtime)
 // ============================================================
 
 window.NetworkManager = (function () {
@@ -11,11 +11,13 @@ window.NetworkManager = (function () {
     roomCode: "SOLO",
     isHost: true,
     playerId: "p_" + Math.random().toString(36).slice(2, 8),
-    peers: {}, // { playerId: { fighterId, name, powers, ready } }
+    peers: {}, // { playerId: { playerId, isHost, fighterId, name, powers, ready } }
     onPeersChanged: null,
     onStartGame: null,
     onWorldState: null,
-    onPeerInput: null
+    onPeerInput: null,
+    onFxEvent: null,
+    onPeerUpgrade: null
   };
 
   function isSupabaseConfigured() {
@@ -54,7 +56,7 @@ window.NetworkManager = (function () {
 
   async function joinRoom(code, asHost, localProfile) {
     if (!initClient()) {
-      throw new Error("Add SUPABASE_URL & SUPABASE_ANON_KEY in config.js for online rooms (or use Solo Mode now!).");
+      throw new Error("Add SUPABASE_URL & SUPABASE_ANON_KEY in config.js for online rooms.");
     }
     leaveRoom();
     state.mode = "online";
@@ -62,7 +64,10 @@ window.NetworkManager = (function () {
     state.isHost = asHost;
 
     channel = supabaseClient.channel("bsquad_room_" + state.roomCode, {
-      config: { presence: { key: state.playerId } }
+      config: {
+        broadcast: { self: false },
+        presence: { key: state.playerId }
+      }
     });
 
     channel.on("presence", { event: "sync" }, () => {
@@ -87,15 +92,28 @@ window.NetworkManager = (function () {
       if (state.isHost && state.onPeerInput) state.onPeerInput(payload);
     });
 
-    await new Promise((resolve) => {
+    channel.on("broadcast", { event: "fx_event" }, ({ payload }) => {
+      if (!state.isHost && state.onFxEvent) state.onFxEvent(payload);
+    });
+
+    channel.on("broadcast", { event: "peer_upgrade" }, ({ payload }) => {
+      if (state.isHost && state.onPeerUpgrade) state.onPeerUpgrade(payload);
+    });
+
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("Connection timed out. Check internet & retry.")), 10000);
       channel.subscribe(async (status) => {
         if (status === "SUBSCRIBED") {
+          clearTimeout(timeout);
           await channel.track({
             playerId: state.playerId,
             isHost: state.isHost,
             ...localProfile
           });
           resolve();
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          clearTimeout(timeout);
+          reject(new Error("Could not connect to room (" + status + ")."));
         }
       });
     });
@@ -125,6 +143,12 @@ window.NetworkManager = (function () {
     }
   }
 
+  function broadcastFx(fxPayload) {
+    if (channel && state.mode === "online" && state.isHost) {
+      channel.send({ type: "broadcast", event: "fx_event", payload: fxPayload });
+    }
+  }
+
   function sendInput(inputPayload) {
     if (channel && state.mode === "online" && !state.isHost) {
       channel.send({
@@ -135,11 +159,22 @@ window.NetworkManager = (function () {
     }
   }
 
+  function sendUpgrade(powers) {
+    if (channel && state.mode === "online" && !state.isHost) {
+      channel.send({
+        type: "broadcast",
+        event: "peer_upgrade",
+        payload: { playerId: state.playerId, powers }
+      });
+    }
+  }
+
   function leaveRoom() {
     if (channel && supabaseClient) {
       supabaseClient.removeChannel(channel);
       channel = null;
     }
+    state.peers = {};
   }
 
   return {
@@ -150,7 +185,9 @@ window.NetworkManager = (function () {
     updateProfile,
     broadcastStart,
     broadcastWorldState,
+    broadcastFx,
     sendInput,
+    sendUpgrade,
     leaveRoom
   };
 })();
